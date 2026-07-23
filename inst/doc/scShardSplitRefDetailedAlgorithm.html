@@ -1,0 +1,915 @@
+<!DOCTYPE html>
+
+<html>
+
+<head>
+
+<meta charset="utf-8" />
+<meta name="generator" content="pandoc" />
+<meta http-equiv="X-UA-Compatible" content="IE=EDGE" />
+
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+
+<meta name="author" content="Irina Kuznetsova" />
+
+
+<title>scShardSplitRef: Algorithm Description</title>
+
+<script>// Pandoc 2.9 adds attributes on both header and div. We remove the former (to
+// be compatible with the behavior of Pandoc < 2.8).
+document.addEventListener('DOMContentLoaded', function(e) {
+  var hs = document.querySelectorAll("div.section[class*='level'] > :first-child");
+  var i, h, a;
+  for (i = 0; i < hs.length; i++) {
+    h = hs[i];
+    if (!/^h[1-6]$/i.test(h.tagName)) continue;  // it should be a header h1-h6
+    a = h.attributes;
+    while (a.length > 0) h.removeAttribute(a[0].name);
+  }
+});
+</script>
+
+<style type="text/css">
+code{white-space: pre-wrap;}
+span.smallcaps{font-variant: small-caps;}
+span.underline{text-decoration: underline;}
+div.column{display: inline-block; vertical-align: top; width: 50%;}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+</style>
+
+
+
+<style type="text/css">
+code {
+white-space: pre;
+}
+.sourceCode {
+overflow: visible;
+}
+</style>
+<style type="text/css" data-origin="pandoc">
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+{ counter-reset: source-line 0; }
+pre.numberSource code > span
+{ position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+{ content: counter(source-line);
+position: relative; left: -1em; text-align: right; vertical-align: baseline;
+border: none; display: inline-block;
+-webkit-touch-callout: none; -webkit-user-select: none;
+-khtml-user-select: none; -moz-user-select: none;
+-ms-user-select: none; user-select: none;
+padding: 0 4px; width: 4em;
+color: #aaaaaa;
+}
+pre.numberSource { margin-left: 3em; border-left: 1px solid #aaaaaa; padding-left: 4px; }
+div.sourceCode
+{ }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+code span.al { color: #ff0000; font-weight: bold; } 
+code span.an { color: #60a0b0; font-weight: bold; font-style: italic; } 
+code span.at { color: #7d9029; } 
+code span.bn { color: #40a070; } 
+code span.bu { color: #008000; } 
+code span.cf { color: #007020; font-weight: bold; } 
+code span.ch { color: #4070a0; } 
+code span.cn { color: #880000; } 
+code span.co { color: #60a0b0; font-style: italic; } 
+code span.cv { color: #60a0b0; font-weight: bold; font-style: italic; } 
+code span.do { color: #ba2121; font-style: italic; } 
+code span.dt { color: #902000; } 
+code span.dv { color: #40a070; } 
+code span.er { color: #ff0000; font-weight: bold; } 
+code span.ex { } 
+code span.fl { color: #40a070; } 
+code span.fu { color: #06287e; } 
+code span.im { color: #008000; font-weight: bold; } 
+code span.in { color: #60a0b0; font-weight: bold; font-style: italic; } 
+code span.kw { color: #007020; font-weight: bold; } 
+code span.op { color: #666666; } 
+code span.ot { color: #007020; } 
+code span.pp { color: #bc7a00; } 
+code span.sc { color: #4070a0; } 
+code span.ss { color: #bb6688; } 
+code span.st { color: #4070a0; } 
+code span.va { color: #19177c; } 
+code span.vs { color: #4070a0; } 
+code span.wa { color: #60a0b0; font-weight: bold; font-style: italic; } 
+</style>
+<script>
+// apply pandoc div.sourceCode style to pre.sourceCode instead
+(function() {
+  var sheets = document.styleSheets;
+  for (var i = 0; i < sheets.length; i++) {
+    if (sheets[i].ownerNode.dataset["origin"] !== "pandoc") continue;
+    try { var rules = sheets[i].cssRules; } catch (e) { continue; }
+    var j = 0;
+    while (j < rules.length) {
+      var rule = rules[j];
+      // check if there is a div.sourceCode rule
+      if (rule.type !== rule.STYLE_RULE || rule.selectorText !== "div.sourceCode") {
+        j++;
+        continue;
+      }
+      var style = rule.style.cssText;
+      // check if color or background-color is set
+      if (rule.style.color === '' && rule.style.backgroundColor === '') {
+        j++;
+        continue;
+      }
+      // replace div.sourceCode by a pre.sourceCode rule
+      sheets[i].deleteRule(j);
+      sheets[i].insertRule('pre.sourceCode{' + style + '}', j);
+    }
+  }
+})();
+</script>
+
+
+
+
+<style type="text/css">body {
+background-color: #fff;
+margin: 1em auto;
+max-width: 700px;
+overflow: visible;
+padding-left: 2em;
+padding-right: 2em;
+font-family: "Open Sans", "Helvetica Neue", Helvetica, Arial, sans-serif;
+font-size: 14px;
+line-height: 1.35;
+}
+#TOC {
+clear: both;
+margin: 0 0 10px 10px;
+padding: 4px;
+width: 400px;
+border: 1px solid #CCCCCC;
+border-radius: 5px;
+background-color: #f6f6f6;
+font-size: 13px;
+line-height: 1.3;
+}
+#TOC .toctitle {
+font-weight: bold;
+font-size: 15px;
+margin-left: 5px;
+}
+#TOC ul {
+padding-left: 40px;
+margin-left: -1.5em;
+margin-top: 5px;
+margin-bottom: 5px;
+}
+#TOC ul ul {
+margin-left: -2em;
+}
+#TOC li {
+line-height: 16px;
+}
+table {
+margin: 1em auto;
+border-width: 1px;
+border-color: #DDDDDD;
+border-style: outset;
+border-collapse: collapse;
+}
+table th {
+border-width: 2px;
+padding: 5px;
+border-style: inset;
+}
+table td {
+border-width: 1px;
+border-style: inset;
+line-height: 18px;
+padding: 5px 5px;
+}
+table, table th, table td {
+border-left-style: none;
+border-right-style: none;
+}
+table thead, table tr.even {
+background-color: #f7f7f7;
+}
+p {
+margin: 0.5em 0;
+}
+blockquote {
+background-color: #f6f6f6;
+padding: 0.25em 0.75em;
+}
+hr {
+border-style: solid;
+border: none;
+border-top: 1px solid #777;
+margin: 28px 0;
+}
+dl {
+margin-left: 0;
+}
+dl dd {
+margin-bottom: 13px;
+margin-left: 13px;
+}
+dl dt {
+font-weight: bold;
+}
+ul {
+margin-top: 0;
+}
+ul li {
+list-style: circle outside;
+}
+ul ul {
+margin-bottom: 0;
+}
+pre, code {
+background-color: #f7f7f7;
+border-radius: 3px;
+color: #333;
+white-space: pre-wrap; 
+}
+pre {
+border-radius: 3px;
+margin: 5px 0px 10px 0px;
+padding: 10px;
+}
+pre:not([class]) {
+background-color: #f7f7f7;
+}
+code {
+font-family: Consolas, Monaco, 'Courier New', monospace;
+font-size: 85%;
+}
+p > code, li > code {
+padding: 2px 0px;
+}
+div.figure {
+text-align: center;
+}
+img {
+background-color: #FFFFFF;
+padding: 2px;
+border: 1px solid #DDDDDD;
+border-radius: 3px;
+border: 1px solid #CCCCCC;
+margin: 0 5px;
+}
+h1 {
+margin-top: 0;
+font-size: 35px;
+line-height: 40px;
+}
+h2 {
+border-bottom: 4px solid #f7f7f7;
+padding-top: 10px;
+padding-bottom: 2px;
+font-size: 145%;
+}
+h3 {
+border-bottom: 2px solid #f7f7f7;
+padding-top: 10px;
+font-size: 120%;
+}
+h4 {
+border-bottom: 1px solid #f7f7f7;
+margin-left: 8px;
+font-size: 105%;
+}
+h5, h6 {
+border-bottom: 1px solid #ccc;
+font-size: 105%;
+}
+a {
+color: #0033dd;
+text-decoration: none;
+}
+a:hover {
+color: #6666ff; }
+a:visited {
+color: #800080; }
+a:visited:hover {
+color: #BB00BB; }
+a[href^="http:"] {
+text-decoration: underline; }
+a[href^="https:"] {
+text-decoration: underline; }
+
+code > span.kw { color: #555; font-weight: bold; } 
+code > span.dt { color: #902000; } 
+code > span.dv { color: #40a070; } 
+code > span.bn { color: #d14; } 
+code > span.fl { color: #d14; } 
+code > span.ch { color: #d14; } 
+code > span.st { color: #d14; } 
+code > span.co { color: #888888; font-style: italic; } 
+code > span.ot { color: #007020; } 
+code > span.al { color: #ff0000; font-weight: bold; } 
+code > span.fu { color: #900; font-weight: bold; } 
+code > span.er { color: #a61717; background-color: #e3d2d2; } 
+</style>
+
+
+
+
+</head>
+
+<body>
+
+
+
+
+<h1 class="title toc-ignore">scShardSplitRef: Algorithm Description</h1>
+<h4 class="author">Irina Kuznetsova</h4>
+
+
+
+<div id="purpose" class="section level2">
+<h2>1. Purpose</h2>
+<p>This toy dataset provides a minimal example to demonstrate <a href="#algorithm-walk-through">the logic of the algorithm</a> that
+prepares compatible reference files (GTF and FASTA) for
+<code>cellranger-arc mkref</code>. It allows users to test the workflow
+using toy data and explains the algorithm logic in detail.</p>
+</div>
+<div id="scshardsplitref-guided-walkthrough-using-a-toy-example" class="section level2">
+<h2>2. {scShardSplitRef} Guided Walkthrough Using a Toy Example</h2>
+<div id="installation" class="section level3">
+<h3>Installation</h3>
+<div class="sourceCode" id="cb1"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb1-1"><a href="#cb1-1" tabindex="-1"></a><span class="fu">library</span>(<span class="st">&quot;scShardSplitRef&quot;</span>)</span></code></pre></div>
+</div>
+<div id="prerequisites" class="section level3">
+<h3>Prerequisites</h3>
+<table>
+<thead>
+<tr class="header">
+<th>Software</th>
+<th>Version</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>bedtools</td>
+<td>≥ 2.30</td>
+<td>BED file operations</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div id="input-files" class="section level3">
+<h3>Input Files</h3>
+<table>
+<colgroup>
+<col width="25%" />
+<col width="25%" />
+<col width="25%" />
+<col width="25%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>File</th>
+<th>Format</th>
+<th>Description</th>
+<th>File Name</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Gene annotations</td>
+<td>GTF</td>
+<td>Gene features and coordinates</td>
+<td>extdata/AlgorithmToy.gtf</td>
+</tr>
+<tr class="even">
+<td>Centromere coordinates</td>
+<td>BED-like</td>
+<td>Centromere positions per chromosome</td>
+<td>extdata/AlgorithmToy.bed</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div id="workflow" class="section level3">
+<h3>Workflow</h3>
+<div id="determine-split-regions" class="section level4">
+<h4>1. Determine Split Regions</h4>
+<p>The next function called <code>determine_split_regions()</code>
+prepares split coordinates in appropriate BED-like format. This function
+ensures that chromosomes are not split in the middle of a gene
+region.</p>
+<div id="the-help-page-for-determine_split_regions" class="section level5">
+<h5>The Help Page for <code>determine_split_regions()</code></h5>
+<div class="sourceCode" id="cb2"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb2-1"><a href="#cb2-1" tabindex="-1"></a>?determine_split_regions</span></code></pre></div>
+<p><strong>Input Data</strong> This function takes a BED file and a GTF
+file as input.</p>
+<ul>
+<li><p><code>BED</code>: 3 columns, tab-delimited, no header, no
+comments format (this centromere coordinates/<code>0</code> file is
+created manually)</p></li>
+<li><p><code>GTF</code>: 9 columns, tab-delimited, lines beginning with
+<code>#</code> at the top of the file are treated as comments and
+allowed</p></li>
+<li><p>All files need to be decompressed</p></li>
+</ul>
+<p><strong>Parameters:</strong></p>
+<ul>
+<li><p><code>limit</code>: can be left as the default, which is the Cell
+Ranger ARC limit of <code>2^²⁹ (536,870,912 bp)</code>. For the purpose
+of this tutorial, to better understand the algorithm, we set
+<code>limit=540</code></p></li>
+<li><p><code>shift_by</code>: the step size used to move the split
+coordinate to the right when searching for a safe location outside a
+genic region</p></li>
+<li><p><code>clearance</code>: a buffer that checks whether there is a
+clear region free of genes on both sides of the proposed split
+coordinate</p></li>
+</ul>
+</div>
+<div id="usage-example-determine_split_regions" class="section level5">
+<h5>Usage Example: <code>determine_split_regions()</code></h5>
+<p>In this example we use:</p>
+<div class="sourceCode" id="cb3"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb3-1"><a href="#cb3-1" tabindex="-1"></a>limit <span class="ot">=</span> <span class="dv">540</span><span class="dt">L</span> </span>
+<span id="cb3-2"><a href="#cb3-2" tabindex="-1"></a>shift_by <span class="ot">=</span> <span class="dv">30</span><span class="dt">L</span> </span>
+<span id="cb3-3"><a href="#cb3-3" tabindex="-1"></a>clearance <span class="ot">=</span> <span class="dv">40</span><span class="dt">L</span></span></code></pre></div>
+<div class="sourceCode" id="cb4"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb4-1"><a href="#cb4-1" tabindex="-1"></a><span class="co"># Read GTF file</span></span>
+<span id="cb4-2"><a href="#cb4-2" tabindex="-1"></a>gtf_path <span class="ot">&lt;-</span> <span class="fu">system.file</span>(</span>
+<span id="cb4-3"><a href="#cb4-3" tabindex="-1"></a>  <span class="st">&quot;extdata/AlgorithmToy.gtf&quot;</span>,</span>
+<span id="cb4-4"><a href="#cb4-4" tabindex="-1"></a>  <span class="at">package =</span> <span class="st">&quot;scShardSplitRef&quot;</span></span>
+<span id="cb4-5"><a href="#cb4-5" tabindex="-1"></a>)</span>
+<span id="cb4-6"><a href="#cb4-6" tabindex="-1"></a><span class="co"># Read BED file</span></span>
+<span id="cb4-7"><a href="#cb4-7" tabindex="-1"></a>bed_path <span class="ot">&lt;-</span> <span class="fu">system.file</span>(</span>
+<span id="cb4-8"><a href="#cb4-8" tabindex="-1"></a>  <span class="st">&quot;extdata/AlgorithmToy.bed&quot;</span>,</span>
+<span id="cb4-9"><a href="#cb4-9" tabindex="-1"></a>  <span class="at">package =</span> <span class="st">&quot;scShardSplitRef&quot;</span></span>
+<span id="cb4-10"><a href="#cb4-10" tabindex="-1"></a>)</span>
+<span id="cb4-11"><a href="#cb4-11" tabindex="-1"></a></span>
+<span id="cb4-12"><a href="#cb4-12" tabindex="-1"></a><span class="co"># Define output path</span></span>
+<span id="cb4-13"><a href="#cb4-13" tabindex="-1"></a>output_file <span class="ot">&lt;-</span> <span class="fu">file.path</span>(<span class="fu">tempdir</span>(), <span class="st">&quot;extdata&quot;</span>)</span>
+<span id="cb4-14"><a href="#cb4-14" tabindex="-1"></a><span class="fu">dir.create</span>(output_file, <span class="at">recursive =</span> <span class="cn">TRUE</span>, <span class="at">showWarnings =</span> <span class="cn">FALSE</span>)</span>
+<span id="cb4-15"><a href="#cb4-15" tabindex="-1"></a>output_file_name_dir <span class="ot">&lt;-</span> <span class="fu">file.path</span>(</span>
+<span id="cb4-16"><a href="#cb4-16" tabindex="-1"></a>  output_file,</span>
+<span id="cb4-17"><a href="#cb4-17" tabindex="-1"></a>  <span class="st">&quot;AlgorithmToy_DetermineSplitReg.bed&quot;</span></span>
+<span id="cb4-18"><a href="#cb4-18" tabindex="-1"></a>)</span>
+<span id="cb4-19"><a href="#cb4-19" tabindex="-1"></a></span>
+<span id="cb4-20"><a href="#cb4-20" tabindex="-1"></a><span class="co"># Determine split regions</span></span>
+<span id="cb4-21"><a href="#cb4-21" tabindex="-1"></a>get_split_reg <span class="ot">&lt;-</span> <span class="fu">determine_split_regions</span>(</span>
+<span id="cb4-22"><a href="#cb4-22" tabindex="-1"></a>  <span class="at">bed =</span> bed_path,</span>
+<span id="cb4-23"><a href="#cb4-23" tabindex="-1"></a>  <span class="at">gtf =</span> gtf_path,</span>
+<span id="cb4-24"><a href="#cb4-24" tabindex="-1"></a>  <span class="at">output_bed =</span> output_file_name_dir,</span>
+<span id="cb4-25"><a href="#cb4-25" tabindex="-1"></a>  <span class="at">limit =</span> <span class="dv">540</span><span class="dt">L</span>,</span>
+<span id="cb4-26"><a href="#cb4-26" tabindex="-1"></a>  <span class="at">shift_by =</span> <span class="dv">30</span><span class="dt">L</span>,</span>
+<span id="cb4-27"><a href="#cb4-27" tabindex="-1"></a>  <span class="at">clearance =</span> <span class="dv">40</span><span class="dt">L</span></span>
+<span id="cb4-28"><a href="#cb4-28" tabindex="-1"></a>)</span>
+<span id="cb4-29"><a href="#cb4-29" tabindex="-1"></a><span class="co">#&gt; Preparing split regions from &#39;bed&#39; and &#39;gtf&#39; into &#39;output_bed&#39; (`limit` = 540,</span></span>
+<span id="cb4-30"><a href="#cb4-30" tabindex="-1"></a><span class="co">#&gt; `shift_by` = 30, `clearance` = 40).</span></span>
+<span id="cb4-31"><a href="#cb4-31" tabindex="-1"></a><span class="co">#&gt; Built 21 split intervals across 7 chromosomes and wrote them to &#39;output_bed&#39;.</span></span>
+<span id="cb4-32"><a href="#cb4-32" tabindex="-1"></a></span>
+<span id="cb4-33"><a href="#cb4-33" tabindex="-1"></a>get_split_reg</span>
+<span id="cb4-34"><a href="#cb4-34" tabindex="-1"></a><span class="co">#&gt; [1] &quot;/tmp/RtmpkhUpln/extdata/AlgorithmToy_DetermineSplitReg.bed&quot;</span></span></code></pre></div>
+<p><br></p>
+</div>
+<div id="algorithm-walk-through" class="section level5">
+<h5>Algorithm Explanation: How <code>determine_split_regions()</code>
+works</h5>
+</div>
+</div>
+<div id="no-overlap-with-gene-coordinates" class="section level4">
+<h4>No Overlap with Gene Coordinates</h4>
+<p>The chromosome is split at that coordinate, producing two
+regions:</p>
+<ul>
+<li>Left arm: from the beginning of the chromosome to the split
+coordinate</li>
+<li>Right arm: from the split coordinate to the end of the
+chromosome</li>
+</ul>
+<blockquote>
+<p>Note: If centromere locations are not provided (i.e., BED start
+position or 2nd column is <code>0</code>), the algorithm first creates
+provisional <em>even shards</em> based on <code>limit</code>. It then
+applies the same gene-clearance logic to each proposed split boundary,
+shifting boundaries as needed to avoid splitting through genic
+regions.</p>
+</blockquote>
+<details>
+<summary>
+<b>Algorithm Visual (Chr0): Centromere in BED File Defined</b>
+</summary>
+<pre class="text"><code>chr0:   450-800
+Note, that each chromosome is defined by a coordinate range starting at 0. If a feature&#39;s start position is not 0, it indicates a split coordinate (centromere). In this example, 450 is the split coordinate (centromere), dividing the chromosome into two segments: 0–450 and 450–800.
+limit = 540 
+shift_by = 30 
+clearance = 40
+
+gene[G0]:   100-200
+
+      chr0: 0    100  200                       800
+            |-----|====|---------|--------------|
+                  [G0]           ^
+                                 |
+                              split (450)
+      
+            |&lt;---- Left arm ----&gt;|&lt;-- Right arm -&gt;|
+            
+            The centromere coordinate is defined in the BED file (chr0:450-800)
+            Split coordinate 450 is below the `limit` and does not overlap with any gene coordinates 
+            Note: splitting first tries to use the centromere coordinate, not the `limit`!!!
+            Final: split at centromere coordinate 450 -&gt; 1 split coordinate (2 shards)   </code></pre>
+</details>
+<details>
+<summary>
+<b>Algorithm Visual (Chr1): Centromere in BED File Undefined</b>
+</summary>
+<pre class="text"><code>chr1:   0-820
+Note: If centromere locations are NOT provided (i.e., BED start position is `0` for a chromosome), the algorithm first creates provisional even shards based on `limit`. It then applies the same gene-clearance logic to each proposed split boundary, shifting boundaries as needed to avoid splitting through genic regions.
+limit = 540 
+shift_by = 30 
+clearance = 40
+
+gene[G1]:   100-200
+
+      chr1: 0    100  200       410             820
+            |-----|====|---------|--------------|
+                  [G1]           ^
+                                 |
+                              split (410)
+      
+            |&lt;---- Left arm ----&gt;|&lt;-- Right arm -&gt;|
+            
+            The centromere coordinate is not defined in BED file (chr1:0-820). 
+            The `limit` set to 540. 
+            The algorithm first creates provisional even shards based on `limit`: 
+                ceiling(820/540) = 2 (shards) -&gt; 820/2 = 410 
+            Split coordinate 410 -&gt; outside of G1[100-200], PASSING clearance = 40
+            Final: split at 410 -&gt; 1 split coordinate (2 shards)   </code></pre>
+</details>
+<p><br></p>
+</div>
+</div>
+<div id="overlap-with-gene-coordinates" class="section level3">
+<h3>Overlap with Gene Coordinates</h3>
+<p>In case of overlapping split coordinate with genic region, the split
+coordinate needs to be moved to a safe location that does not overlap
+any genes. The algorithm proceeds as follows:</p>
+<p>The split position is calculated from the limit parameter. It looks
+to see if there is sufficient clearance between the split point and any
+neighbouring genes left or right. If the clearance test does not pass
+the function uses <code>shift_by</code>, which essentially defines the
+size of the steps to iteratively take as it tries to walk away from any
+genes that are too close.</p>
+<blockquote>
+<p>Note: <code>clearancep</code> and <code>shift_by</code> operate
+independently. <code>clearance</code> determines whether a position is
+acceptable; <code>shift_by</code> determines how far to move when it is
+not.</p>
+</blockquote>
+<details>
+<summary>
+<b>Algorithm Visual (Chr2): the initial split coordinate is inside of a
+genic region</b>
+</summary>
+<pre class="text"><code>chr2:   0-1000
+Note, that If centromere locations are not provided (i.e., BED start position is `0` for a chromosome), the algorithm first creates provisional *even shards* based on `limit`. It then applies the same gene-clearance logic to each proposed split boundary, shifting boundaries as needed to avoid splitting through genic regions
+
+limit = 540 
+shift_by = 30 
+clearance = 40
+
+gene[G2]: 450-550
+
+      chr2: 0              450       550            1000
+            |----------------|=======|--------------|
+                               [G2]     
+                                        
+            The centromere coordinate is not defined in BED file (chr2:0-1000). 
+            The `limit` is set to 540. 
+            The algorithm first creates provisional even shards based on `limit`:
+                ceiling(1000/540) = 2 -&gt; 1000/2 = 500 
+      
+                
+      chr2: 0              450       550            1000
+            |----------------|=======|--------------|
+                             [G2] ^
+                                  |
+                               split (500)          
+
+            Split coordinate 500 -&gt; falls inside of G2[450-550]
+                Shift right by 30 bp -&gt; 530 -&gt; inside G2[450–550]
+                Shift right by 30 bp -&gt; 560 -&gt; outside G2[450–550], not passing clearance = 40
+                Shift right by 30 bp -&gt; 590 -&gt; outside G2[450–550], PASSING clearance = 40
+            Split coordinate = 590
+    
+      chr2: 0              450      550            1000
+            |----------------|=======|--------------|
+                                [G2]     ^
+                                         |
+                                    split (590)
+      
+            The distance between 0 and 590 exceeds the set `limit` of 540, find the next split coordinate:
+                ceiling(590/540) = 2 —&gt; 590/2 = 295
+            Split coordinate = 295
+
+      chr2: 0               450      550            1000
+            |----------------|=======|--------------|
+                    ^           [G2]      ^
+                    |                     |
+                split (295)            split (590)    
+                
+            Final: split at 295 and 590 -&gt; 2 split coordinates (3 shards)    </code></pre>
+</details>
+<details>
+<summary>
+<b>Algorithm Visual (Chr3): the initial split coordinate is inside of
+two overlapping genes</b>
+</summary>
+<pre class="text"><code>chr3:   0-1000
+Note, that If centromere locations are not provided (i.e., BED start position is `0` for a chromosome), the algorithm first creates provisional *even shards* based on `limit`. It then applies the same gene-clearance logic to each proposed split boundary, shifting boundaries as needed to avoid splitting through genic regions
+limit = 540 
+shift_by = 30 
+clearance = 40
+
+gene[G3L]:  460-545
+gene[G3R]:  490-560
+
+      chr3: 0              460  490     545   560              1000
+            |----------------|===|overlap|======|--------------|
+                             [G3L]        [G3R]
+                                      
+            The centromere coordinate is not defined in BED file (chr3:0-1000) 
+            The `limit` set to 540 
+            The algorithm first creates provisional even shards based on `limit`:
+                ceiling(1000/540) = 2 -&gt; 1000/2 = 500                   
+            
+      chr3: 0              460  490     545   560              1000
+            |----------------|===|overlap|======|--------------|
+                             [G3L]   ^    [G3R]
+                                     |
+                               split (500)
+            
+            Split coordinate 500 -&gt; falls inside of G3L[460-545] and G3R[490-560]
+                Shift to the right by 30bp -&gt; 530 - inside of the G3R[490-560]
+                Shift to the right by 30bp -&gt; 560 - still inside of the G3R[490-560]
+                Shift to the right by 30bp -&gt; 590 - outside of the G3R[490-560], not passing clearance
+                Shift to the right by 30bp -&gt; 620 - outside of the G3R[490-560] -&gt; PASSING clearance
+                  Split coordinate = 620
+            
+      chr3: 0              460  490     545   560             1000
+            |----------------|===|overlap|======|--------------|
+                             [G3L]        [G3R]       ^ 
+                                                      |
+                                                split (620)
+            
+            The distance between 0 and 620 exceeds the `limit` of 540, find the next split coordinate: 
+                ceiling(620/540) = 2 —&gt; 620/2 = 310 —&gt; outside G3L[460-545] and G3R[490-560], PASSING clearance = 40
+            Split coordinate = 310
+            
+      chr3: 0              460  490     545   560             1000
+            |----------------|===|overlap|======|--------------|
+                      ^      [G3L]        [G3R]       ^ 
+                      |                               |
+                 split (310)                       split (620)    
+            
+            Final: split at 620 and 310 -&gt; 2 split coordinates (3 shards)</code></pre>
+</details>
+<details>
+<summary>
+<b> Algorithm Visual (Chr4): one gene in each arm (no collision)</b>
+</summary>
+<pre class="text"><code>chr4:   300-1500 
+Note, that each chromosome is defined by a coordinate range starting at 0. If a feature&#39;s start position is not 0, it indicates a split coordinate (centromere). In this example, 300 is the split coordinate (centromere), dividing the chromosome into two segments: 0–300 and 300–1500.
+limit = 540 
+shift_by = 30 
+clearance = 40
+
+gene[G4L]: 50-100
+gene[G4R]: 800-900
+
+      chr4: 0     50  100                        800   900     1500
+            |-----|===|--------------------------|======|------|
+                  [G4L]         ^                 [G4R]
+                                |     
+                               split (300)
+                               
+            The centromere coordinate is defined in the BED file (chr4:300-1500) -&gt;
+                below the `limit` and does not overlap with any gene coordinates 
+            Note: splitting first tries to use the centromere coordinate, not the `limit`!!!
+            
+            The distance between 300 and 1500 exceeds the `limit` of 540, find how many shards: 
+                ceiling( (1500-300)/540)=3 -&gt; (1500-300)/3=400
+                    Next split coordinate 300+400=700, outside of G4R[800-900], PASSING clearance = 40
+                    Next split coordinate 700+400=1100, outside of G4R[800-900], PASSING clearance = 40
+
+      chr4: 0     50  100                        800   900     1500
+            |-----|===|--------------------------|======|------|
+                  [G4L]         ^             ^   [G4R]     ^
+                                |             |             |
+                            split (300)    split (700)    split (1100)
+           
+      Final: split at 300, 700 and 1100 -&gt; 3 split coordinates (4 shards)</code></pre>
+</details>
+<details>
+<summary>
+<b> Algorithm Visual (Chr5): a split coordinate cuts through a gene</b>
+</summary>
+<pre class="text"><code>chr5:   600-1500
+# Note, that each chromosome is defined by a coordinate range starting at 0. If a feature&#39;s start position is not 0, it indicates a split coordinate. In this example, 600 is the split coordinate, dividing the chromosome into two segments: 0–600 and 600–1500.
+
+limit = 540 
+shift_by = 30 
+clearance = 40
+
+gene[G5BS]: 550-650
+
+            The centromere coordinate is defined in the BED file (chr5:600-1500)
+                Left arm: `[0, 600)`
+                Right arm: `[600, 1500)`
+                
+      chr5: 0                550    650                               1500
+            |-----------------|======|---------------------------------|
+                                 ^ [G5BS]                
+                                 |     
+                               split (600)
+            
+            
+            I. Left arm region
+            Note: splitting first tries to use the centromere coordinate, not the `limit`!!!
+            The distance between 0 and 600 exceeds the `limit` of 540, find how many shards: 
+                ceiling((600-0)/540) = 2 -&gt; 600/2=300
+            Split coordinate = 300
+            
+      chr5: 0                550    650                               1500
+            |-----------------|======|---------------------------------|
+                    ^          [G5BS]                
+                    |     
+                  split (300)
+                  
+                  
+            II. Right arm region     
+            The right arm region (chr5:600-1500) 
+            The distance between 600 and 1500 exceeds the `limit` of 540, find how many shards: 
+                ceiling((1500-600)/540) = 2 -&gt; (1500-600)/2=450
+            Split coordinates = 600 and 1050
+            
+      chr5: 0                550    650                               1500
+            |-----------------|======|---------------------------------|
+                    ^           ^  [G5BS]             ^   
+                    |           |                     |
+              split (300)     split (600)           split (1050)
+            
+            Split coordinate 600 -&gt; inside of the G5BS[550-650]
+                Shift to the right by 30bp -&gt; 630 - inside of the G5BS[550-650]
+                Shift to the right by 30bp -&gt; 660 - outside of the G5BS[550-650], not passing clearance
+                Shift to the right by 30bp -&gt; 690 - outside of the G5BS[550-650] -&gt; PASSING clearance
+                    Split coordinate = 690
+            
+      chr5: 0                550    650                               1500
+            |-----------------|======|---------------------------------|
+                    ^          [G5BS]   ^            ^   
+                    |                   |            |
+              split (300)         split (690)     split (1050)
+            
+            Final: split at 300, 690 and 1050 -&gt; 3 split coordinates  (4 shards)</code></pre>
+</details>
+<details>
+<summary>
+<b>Algorithm Visual (Chr6): gene structure with exons, CDS, and
+transcript: gene overlaps with cutting coordinate</b>
+</summary>
+<pre class="text"><code>chr6:   0-1000
+limit = 540 
+shift_by = 30 
+clearance = 40
+
+gene[G6R]:        400-500
+transcript[G6R]:  400-500
+exon[G6R]:        400-450
+exon[G6R]:        460-480
+exon[G6R]:        490–500
+CDS[G6R]:           410-495
+five_prime_utr[G6R]:  400-409
+
+      chr6: 0                400     500                              1000
+            |-----------------|======|---------------------------------|
+                                [G6R]^
+                                     |
+                                   split (500)       
+            
+            The centromere coordinate is not defined in BED file (chr6:0-1000) 
+            The `limit` set to 540 
+            The algorithm first creates provisional even shards based on `limit`:
+                ceiling(1000/540) = 2 -&gt; 1000/2 = 500 
+            
+            Split coordinate 500 -&gt; falls on edge of G6R[400-500]
+                  Shift to the right by 30bp -&gt; 530 - outside of the G6R[400-500], not passing clearance
+                  Shift to the right by 30bp -&gt; 560 - outside of the G6R[400-500] -&gt; PASSING clearance
+                  
+      chr6: 0                400     500                              1000
+            |-----------------|======|---------------------------------|
+                                [G6R]    ^
+                                         |
+                                      split (560)
+            
+            The distance between 0 and 560 exceeds the `limit` of 540, find the next split coordinate: 
+                ceiling(560/540) = 2 —&gt; 560/2 = 280 —&gt; outside G6R[400-500], PASSING clearance = 40
+            Split coordinate = 280
+            
+      chr6: 0                400     500                              1000
+            |-----------------|======|---------------------------------|
+                      ^        [G6R]    ^
+                      |                 |
+                   split (280)        split (560)
+            
+            Final: split at 280, 560 -&gt; 2 split coordinates (3 shards)</code></pre>
+</details>
+<blockquote>
+<p>Note: in real world scenarios users should consider picking
+<code>clearance = 900 (2 x 150 bp reads with up to a 600 bp insert size)</code>,
+and <code>shift_by in the region of 1000 to 4000</code> to ensure the
+algorithm can easily walk through a whole gene if needed.</p>
+</blockquote>
+<div id="process-a-gtf-file-by-assigning-split-region-sequence-names" class="section level4">
+<h4>2. Process a GTF file by assigning split-region sequence names</h4>
+<p>Reads BED-like “split regions” and GTF files. Assigns each GTF
+feature to exactly one split-region interval, and replaces the GTF Chr
+field with a split-region name of the form
+<code>Chr-RegionStart-RegionEnd</code>.</p>
+<div id="the-help-page-for-process_gtf" class="section level5">
+<h5>The Help Page for <code>process_gtf()</code></h5>
+<div class="sourceCode" id="cb12"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb12-1"><a href="#cb12-1" tabindex="-1"></a>?process_gtf</span></code></pre></div>
+<p><strong>Input Data</strong> This function takes a BED-like file
+containing split intervals as produced by
+<code>determine_split_regions()</code> and a GTF file as the input.</p>
+</div>
+<div id="usage-example-process_gtf" class="section level5">
+<h5>Usage Example: <code>process_gtf()</code></h5>
+<div class="sourceCode" id="cb13"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb13-1"><a href="#cb13-1" tabindex="-1"></a><span class="co"># BED</span></span>
+<span id="cb13-2"><a href="#cb13-2" tabindex="-1"></a>bed_modif <span class="ot">&lt;-</span> <span class="fu">system.file</span>(</span>
+<span id="cb13-3"><a href="#cb13-3" tabindex="-1"></a>  <span class="st">&quot;extdata/AlgorithmToy_DetermineSplitReg.bed&quot;</span>,</span>
+<span id="cb13-4"><a href="#cb13-4" tabindex="-1"></a>  <span class="at">package =</span> <span class="st">&quot;scShardSplitRef&quot;</span></span>
+<span id="cb13-5"><a href="#cb13-5" tabindex="-1"></a>)</span>
+<span id="cb13-6"><a href="#cb13-6" tabindex="-1"></a></span>
+<span id="cb13-7"><a href="#cb13-7" tabindex="-1"></a><span class="co"># Function</span></span>
+<span id="cb13-8"><a href="#cb13-8" tabindex="-1"></a>gtf_processed <span class="ot">&lt;-</span> <span class="fu">process_gtf</span>(</span>
+<span id="cb13-9"><a href="#cb13-9" tabindex="-1"></a>  <span class="at">split_regions_bed =</span> bed_modif,</span>
+<span id="cb13-10"><a href="#cb13-10" tabindex="-1"></a>  <span class="at">gtf =</span> gtf_path,</span>
+<span id="cb13-11"><a href="#cb13-11" tabindex="-1"></a>  <span class="at">genome_name =</span> <span class="st">&quot;AlgorithmToyExample&quot;</span>,</span>
+<span id="cb13-12"><a href="#cb13-12" tabindex="-1"></a>  <span class="at">genome_version =</span> <span class="st">&quot;v1&quot;</span>,</span>
+<span id="cb13-13"><a href="#cb13-13" tabindex="-1"></a>  <span class="at">keep_attributes =</span> <span class="cn">NULL</span>,</span>
+<span id="cb13-14"><a href="#cb13-14" tabindex="-1"></a>  <span class="at">out_path =</span> <span class="fu">tempdir</span>()</span>
+<span id="cb13-15"><a href="#cb13-15" tabindex="-1"></a>)</span>
+<span id="cb13-16"><a href="#cb13-16" tabindex="-1"></a><span class="co">#&gt; ℹ Validating inputs and reading files...</span></span>
+<span id="cb13-17"><a href="#cb13-17" tabindex="-1"></a><span class="co">#&gt; All files loaded and validated successfully.</span></span>
+<span id="cb13-18"><a href="#cb13-18" tabindex="-1"></a><span class="co">#&gt; ℹ Finished writing processed GTF: /tmp/RtmpkhUpln/B1_FINAL_MODIFIED_GTF_AlgorithmToyExample_v1.gtf</span></span></code></pre></div>
+</div>
+</div>
+</div>
+</div>
+<div id="acknowledgements" class="section level2">
+<h2>3. Acknowledgements</h2>
+<p>GRDC funded this project through the Analytics for the Australian
+Grains Industry (AAGI) investment, CUR2210-005OPX (AAGI-CU).</p>
+<p>This work was supported by resources provided by the <a href="https://pawsey.org.au/">Pawsey Supercomputing Research Centres</a>
+Nimbus Research Cloud (<a href="https://doi.org/10.48569/v0j3-qd51" class="uri">https://doi.org/10.48569/v0j3-qd51</a>), with funding from
+the Australian Government and the Government of Western Australia.</p>
+<p>This research used the Australian Research Data Commons (ARDC) ARDC
+Nectar Research Cloud Service <a href="https://ardc.edu.au/services/ardc-nectar-research-cloud/">ARDC
+Nectar Research Cloud | Australian Research Data Commons</a>. The ARDC
+is enabled by the Australian Government’s National Collaborative
+Research Infrastructure Strategy (NCRIS).</p>
+</div>
+
+
+
+<!-- code folding -->
+
+
+<!-- dynamically load mathjax for compatibility with self-contained -->
+<script>
+  (function () {
+    var script = document.createElement("script");
+    script.type = "text/javascript";
+    script.src  = "https://mathjax.rstudio.com/latest/MathJax.js?config=TeX-AMS-MML_HTMLorMML";
+    document.getElementsByTagName("head")[0].appendChild(script);
+  })();
+</script>
+
+</body>
+</html>
